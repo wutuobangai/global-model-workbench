@@ -49,6 +49,21 @@ export const LINGJI_CONFIG = {
   /** 首次打开默认选中的模型（必须在 fallbackModels 里） */
   defaultModel: "deepseek-v4-pro",
 
+  // 能看图的模型（API 窗口 9-24 按线上 chat/service.js supportsVision 给出；不按名字猜）
+  // 不在名单里的模型传图会被服务端 400，所以客户端直接隐藏传图按钮。
+  visionModels: [
+    "claude-opus-5",
+    "claude-sonnet-5",
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+    "gpt-5.6-luna",
+    "grok-4.6",
+    "deepseek-v4-flash-vision-exp",
+    "qwen3.5-plus",
+    "doubao-seed-2-0-pro-260215",
+    "kimi-k2.5",
+  ] as string[],
+
   /** /v1/models 拉不到（没填 Key / 断网 / 接口没上线）时用的兜底列表 · 9-24 API 窗口契约 */
   fallbackModels: [
     { id: "claude-opus-5", label: "Claude Opus 5", vendor: "Anthropic" },

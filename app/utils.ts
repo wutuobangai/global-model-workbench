@@ -10,6 +10,7 @@ import {
 // import { fetch as tauriFetch, ResponseType } from "@tauri-apps/api/http";
 import { fetch as tauriStreamFetch } from "./utils/stream";
 import { VISION_MODEL_REGEXES, EXCLUDE_VISION_MODEL_REGEXES } from "./constant";
+import { LINGJI_CONFIG } from "./lingji/config";
 import { useAccessStore } from "./store";
 import { ModelSize } from "./typing";
 
@@ -281,6 +282,10 @@ export function getMessageImages(message: RequestMessage): string[] {
 }
 
 export function isVisionModel(model: string) {
+  // LINGJI-WORKBENCH：锁定灵极时只认服务端给的看图名单
+  if (LINGJI_CONFIG.lockProvider) {
+    return LINGJI_CONFIG.visionModels.includes(model);
+  }
   const visionModels = useAccessStore.getState().visionModels;
   const envVisionModels = visionModels?.split(",").map((m) => m.trim());
   if (envVisionModels?.includes(model)) {
