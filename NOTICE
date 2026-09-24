@@ -1,0 +1,20 @@
+全球模型工作台 (Global Model Workbench)
+Copyright (c) 2026 灵极乌托邦AI (wutuobangai.com)
+
+本软件基于开源项目 NextChat 修改：
+  https://github.com/ChatGPTNextWeb/NextChat
+NextChat 以 MIT 许可证发布，原版权声明完整保留在 LICENSE 文件中：
+  Copyright (c) 2023-2025 NextChat
+
+This product is a modified version of NextChat
+(https://github.com/ChatGPTNextWeb/NextChat), licensed under the MIT License.
+The original copyright notice and permission notice are retained in LICENSE.
+
+主要修改（代码中以 "LINGJI-WORKBENCH" 标注，配置集中在 app/lingji/config.ts）：
+  - 应用名、窗口标题、图标换成「全球模型工作台」占位品牌（不使用 NextChat 原 logo）
+  - 默认且唯一的提供商固定为灵极开放 API（OpenAI 兼容），设置页只保留 API Key
+  - 模型列表从灵极 /v1/models 拉取，失败时使用内置兜底列表
+  - 关闭上游自动更新、版本检查、Google Analytics、插件市场、云同步等入口
+  - 错误提示翻译为中文大白话；界面默认中文
+
+第三方模型名称与图标仅用于标识所调用的模型，商标归各自权利人所有。

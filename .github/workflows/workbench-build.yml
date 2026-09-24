@@ -1,0 +1,220 @@
+# 全球模型工作台 · 云端构建 + 真机冒烟截屏（只手动触发）
+# - Windows：NSIS 安装包 .exe（不签名；MSI 需要时把 --bundles 改成 "nsis msi"，WiX 已配 zh-CN）
+# - macOS：universal dmg（一个包同时支持 Apple 芯片和 Intel，不签名）
+# - 构建完在一次性虚拟机里装好 → 启动 → 截屏，截图作为 artifact 下载查看
+# 不发 Release、不推送、不需要任何密钥；GitHub 虚拟机用完即毁。
+name: workbench-build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            rust_targets: x86_64-pc-windows-msvc
+            tauri_args: "--bundles nsis"
+            bundle_dir: src-tauri/target/release/bundle
+          - name: macos
+            os: macos-14
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            tauri_args: "--target universal-apple-darwin --bundles app dmg"
+            bundle_dir: src-tauri/target/universal-apple-darwin/release/bundle
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: yarn
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.name }}
+
+      - name: 装前端依赖
+        timeout-minutes: 15
+        run: yarn install --frozen-lockfile --network-timeout 600000
+
+      - name: 打包（不签名）
+        timeout-minutes: 45
+        shell: bash
+        run: yarn tauri build ${{ matrix.tauri_args }}
+
+      - name: 列产物 + SHA-256
+        shell: bash
+        run: |
+          cd "${{ matrix.bundle_dir }}"
+          find . -maxdepth 2 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' \) -print
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          find . -maxdepth 2 -type f \( -name '*.exe' -o -name '*.msi' -o -name '*.dmg' \) -exec cp {} "$GITHUB_WORKSPACE/dist/" \;
+          cd "$GITHUB_WORKSPACE/dist"
+          ls -la
+          if command -v sha256sum >/dev/null; then sha256sum * | tee SHA256SUMS-${{ matrix.name }}.txt; else shasum -a 256 * | tee SHA256SUMS-${{ matrix.name }}.txt; fi
+
+      - name: macOS 产物自检（架构 / 签名状态，只看不改）
+        if: matrix.name == 'macos'
+        shell: bash
+        run: |
+          APP=$(ls -d "${{ matrix.bundle_dir }}"/macos/*.app | head -1)
+          echo "app=$APP"
+          ls -la "$APP/Contents/MacOS"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$APP/Contents/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist" || true
+          lipo -archs "$APP/Contents/MacOS/"* || true
+          codesign -dv --verbose=2 "$APP" 2>&1 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: workbench-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  mac-smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+            experimental: false
+          - runner: macos-15-intel
+            arch: x64
+            experimental: true
+    runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.experimental }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: workbench-macos
+          path: dmg
+
+      - name: 挂载 dmg → 复制 .app
+        run: |
+          uname -m; sw_vers
+          DMG=$(ls dmg/*.dmg | head -1)
+          echo "dmg=$DMG"
+          hdiutil attach "$DMG" -nobrowse -mountpoint /Volumes/Workbench
+          ls -la /Volumes/Workbench
+          APP_SRC=$(ls -d /Volumes/Workbench/*.app | head -1)
+          cp -R "$APP_SRC" "$RUNNER_TEMP/Workbench.app"
+          hdiutil detach /Volumes/Workbench || true
+          ls -la "$RUNNER_TEMP/Workbench.app/Contents/MacOS"
+          # 模拟「从网上下载」后 Gatekeeper 的判定（只读评估，不改 app）
+          cp -R "$RUNNER_TEMP/Workbench.app" "$RUNNER_TEMP/quarantine-copy.app"
+          xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$RUNNER_TEMP/quarantine-copy.app"
+          spctl --assess --type execute -vv "$RUNNER_TEMP/quarantine-copy.app" 2>&1 || true
+
+      - name: 启动 → 等 20 秒截屏 → 再等 25 秒截屏
+        run: |
+          BIN=$(ls "$RUNNER_TEMP/Workbench.app/Contents/MacOS" | head -1)
+          echo "main binary=$BIN"
+          open "$RUNNER_TEMP/Workbench.app"
+          sleep 20
+          screencapture -x "$GITHUB_WORKSPACE/mac-${{ matrix.arch }}-20s.png"
+          sleep 25
+          screencapture -x "$GITHUB_WORKSPACE/mac-${{ matrix.arch }}-45s.png"
+          if pgrep -f "Workbench.app/Contents/MacOS/" >/dev/null; then
+            pgrep -fl "Workbench.app/Contents/MacOS/"
+            echo "APP_RUNNING_OK"
+          else
+            echo "APP_NOT_RUNNING"; exit 1
+          fi
+
+      - name: 收集崩溃报告（如有）
+        if: always()
+        run: |
+          mkdir -p crash
+          cp ~/Library/Logs/DiagnosticReports/*.ips crash/ 2>/dev/null || true
+          ls -la crash
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-${{ matrix.arch }}-screenshots
+          path: |
+            mac-${{ matrix.arch }}-*.png
+            crash/
+          if-no-files-found: warn
+
+  windows-smoke:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: workbench-windows
+          path: pkg
+
+      - name: 静默安装（NSIS /S）
+        run: |
+          Get-ChildItem pkg | Format-Table Name, Length
+          $setup = Get-ChildItem pkg -Filter '*setup*.exe' | Select-Object -First 1
+          if (-not $setup) { $setup = Get-ChildItem pkg -Filter '*.exe' | Select-Object -First 1 }
+          if (-not $setup) { throw "没找到 NSIS 安装包" }
+          Write-Host "installer = $($setup.FullName)"
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $cands = @(
+            $env:LOCALAPPDATA,
+            (Join-Path $env:LOCALAPPDATA 'Programs'),
+            $env:ProgramFiles,
+            ${env:ProgramFiles(x86)}
+          ) | Where-Object { $_ -and (Test-Path $_) }
+          $exe = Get-ChildItem $cands -Recurse -Depth 2 -Filter '*.exe' -ErrorAction SilentlyContinue |
+            Where-Object { $_.DirectoryName -like '*全球模型工作台*' -and $_.Name -notlike 'uninstall*' } |
+            Select-Object -First 1
+          if (-not $exe) { throw "没找到安装后的主程序" }
+          Write-Host "installed exe = $($exe.FullName)"
+          "$($exe.FullName)" | Out-File -Encoding utf8 installed-path.txt
+          $desk = [Environment]::GetFolderPath('Desktop')
+          Get-ChildItem $desk | Format-Table Name
+          $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+          Get-ChildItem $menu -Recurse -Filter '*.lnk' | Where-Object { $_.Name -like '*全球模型工作台*' } | Format-Table FullName
+
+      - name: 启动 → 等 30 秒截屏
+        run: |
+          $exe = (Get-Content installed-path.txt -Raw).Trim()
+          $name = [System.IO.Path]::GetFileNameWithoutExtension($exe)
+          Write-Host "launch exe=$exe"
+          $p = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 30
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$env:GITHUB_WORKSPACE\windows-30s.png")
+          Get-Process | Where-Object { $_.ProcessName -eq $name -or $_.ProcessName -like '*msedgewebview2*' } | Format-Table Id, ProcessName, MainWindowTitle
+          if (-not (Get-Process -Name $name -ErrorAction SilentlyContinue)) { throw "APP_NOT_RUNNING" }
+          Write-Host "APP_RUNNING_OK"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screenshots
+          path: windows-*.png
+          if-no-files-found: warn
