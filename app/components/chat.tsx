@@ -1,4 +1,4 @@
-import { LINGJI_CONFIG } from "../lingji/config";
+import { LINGJI_CONFIG, lingjiWelcomePromoMarkdown } from "../lingji/config";
 import { useDebouncedCallback } from "use-debounce";
 import React, {
   Fragment,
@@ -1347,6 +1347,10 @@ function _Chat() {
     const copiedHello = Object.assign({}, BOT_HELLO);
     if (!accessStore.isAuthorized()) {
       copiedHello.content = Locale.Error.Unauthorized;
+    }
+    // LINGJI-WORKBENCH: 欢迎区常驻一行推广（充值灵极币 / AI 免费知识库），只渲染不发给模型
+    if (LINGJI_CONFIG.lockProvider) {
+      copiedHello.content = copiedHello.content + lingjiWelcomePromoMarkdown();
     }
     context.push(copiedHello);
   }

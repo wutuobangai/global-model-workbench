@@ -18,7 +18,22 @@ export interface LingjiFallbackModel {
   vendor: string; // 厂商（仅展示/排序用）
 }
 
-const UTM = "utm_source=global-workbench&utm_medium=app";
+/**
+ * 统一 utm（LINGJI-WORKBENCH 0.1.1 推广位）：
+ *   utm_source=global-workbench&utm_medium=app&utm_campaign=global-workbench-v010&utm_content=<位置>
+ * 位置命名：sidebar-* / welcome-* / settings-* / onboard-* / error-*
+ */
+export const LINGJI_UTM_CAMPAIGN = "global-workbench-v010";
+export function withUtm(url: string, content: string): string {
+  const q =
+    "utm_source=global-workbench&utm_medium=app" +
+    `&utm_campaign=${LINGJI_UTM_CAMPAIGN}&utm_content=${encodeURIComponent(content)}`;
+  return url + (url.includes("?") ? "&" : "?") + q;
+}
+
+const SITE_TOP = "https://wutuobangai.top/"; // 海外站（官网 / Claude·GPT 会员充值）
+const COIN = "https://wutuobangai.com/subscribe.html"; // 国内站 · 充值灵极币
+const KNOWLEDGE = "https://wutuobangai.top/knowledge.html"; // AI 免费知识库
 
 export const LINGJI_CONFIG = {
   /** 总开关：true = 锁定灵极为唯一提供商，隐藏其他提供商/地址输入等入口 */
@@ -89,18 +104,45 @@ export const LINGJI_CONFIG = {
     { id: "MiniMax-M2.7", label: "MiniMax M2.7", vendor: "MiniMax" },
   ] as LingjiFallbackModel[],
 
-  /** 外链（全部带 utm） */
+  /** 外链（全部带 utm；组件里不写死地址，一律从这里取） */
   links: {
     /** 一键填 Key 引导：去国内站拿 Key */
-    getKey: `https://wutuobangai.com/?${UTM}&utm_campaign=get-key`,
-    /** 充值灵极币 */
-    recharge: `https://wutuobangai.com/subscribe.html?${UTM}&utm_campaign=recharge`,
+    getKey: withUtm("https://wutuobangai.com/", "onboard-getkey"),
+    /** 报错「灵极币不足」→ 充值灵极币 */
+    recharge: withUtm(COIN, "error-coin"),
     /** Key 花费上限到了 → 控制台（左栏 API）调上限 */
-    keyLimit: `https://wutuobangai.com/workspace.html?${UTM}&utm_campaign=key-limit`,
-    /** 更多免费工具（海外站知识库） */
-    freeTools: `https://wutuobangai.top/knowledge.html?${UTM}&utm_campaign=free-tools`,
-    /** 上游开源项目（MIT 署名） */
+    keyLimit: withUtm("https://wutuobangai.com/workspace.html", "error-keylimit"),
+
+    /** 侧栏底部推广卡 */
+    sidebarSite: withUtm(SITE_TOP, "sidebar-site"),
+    sidebarShop: withUtm(SITE_TOP, "sidebar-shop"),
+    sidebarCoin: withUtm(COIN, "sidebar-coin"),
+
+    /** 新对话欢迎区 */
+    welcomeCoin: withUtm(COIN, "welcome-coin"),
+    welcomeKnowledge: withUtm(KNOWLEDGE, "welcome-knowledge"),
+
+    /** 设置页 · 推广与关于 */
+    settingsSite: withUtm(SITE_TOP, "settings-site"),
+    settingsShop: withUtm(SITE_TOP, "settings-shop"),
+    settingsCoin: withUtm(COIN, "settings-coin"),
+    settingsKnowledge: withUtm(KNOWLEDGE, "settings-knowledge"),
+
+    /** 上游开源项目（MIT 署名，唯一不带 utm 的外链） */
     upstream: "https://github.com/ChatGPTNextWeb/NextChat",
+  },
+
+  /** 推广位文案（常驻位置；不做启动弹窗、不倒计时、不遮挡对话） */
+  promo: {
+    wechatTitle: "加阿浩微信 · 送一次 AI 诊断",
+    wechatHint: "企业微信扫码添加",
+    siteLabel: "官网",
+    shopLabel: "Claude / GPT 会员充值",
+    coinLabel: "充值灵极币",
+    knowledgeLabel: "AI 免费知识库",
+    madeBy: "全球模型工作台由 Happy AI 出品",
+    /** 侧栏卡片折叠状态的本地存储键 */
+    collapseStorageKey: "lingji-sidebar-promo-collapsed",
   },
 
   /** 界面默认语言（用户没手动选过语言时生效） */
@@ -119,4 +161,14 @@ export function openExternal(url: string) {
     console.error("[Lingji] shell.open failed", e);
   }
   window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/** 新对话欢迎区追加的一行推广（Markdown，链接由 markdown.tsx 交给系统浏览器打开） */
+export function lingjiWelcomePromoMarkdown(): string {
+  const { links, promo } = LINGJI_CONFIG;
+  return (
+    `\n\n` +
+    `💰 Key 余额不够？[${promo.coinLabel}](${links.welcomeCoin})` +
+    `　·　🧰 更多免费工具 · [${promo.knowledgeLabel}](${links.welcomeKnowledge})`
+  );
 }

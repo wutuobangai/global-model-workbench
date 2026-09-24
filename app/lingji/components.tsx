@@ -2,7 +2,10 @@
  * 全球模型工作台 · 界面组件（LINGJI-WORKBENCH）
  *  - LingjiBoot：启动后按已填 Key 刷新模型列表；没填 Key 弹「一键填 Key」引导
  *  - LingjiSettingsBlock：设置页只留「API Key」一格 + 拿 Key / 充值 / 关于
- *  - LingjiSidebarPromo：侧栏底部小入口（充值灵极币 / 更多免费工具），不弹窗
+ *  - LingjiSidebarPromo：侧栏底部常驻推广卡（企微二维码 + 官网 / 会员充值 / 充值灵极币），
+ *    可折叠（默认展开、本地记住）；侧栏收起/窄屏时只留一个小图标，点了才弹卡片
+ *  - LingjiSettingsPromo：设置页顶部「联系我们 · 关于」（二维码 + 官网/充值/知识库 + 出品方）
+ *  推广位全部常驻：不做启动弹窗广告、不倒计时、不遮挡对话；外链全走 openExternal（系统浏览器）
  */
 
 import React, { useEffect, useState } from "react";
@@ -18,6 +21,7 @@ import {
   showToast,
 } from "../components/ui-lib";
 import { LINGJI_CONFIG, openExternal } from "./config";
+import QrWork from "../icons/lingji-qr-work.png";
 
 const GUIDE_TEXT = "去灵极国内站 → 工作台 → API → 新建 Key，复制粘贴到这里";
 
@@ -174,47 +178,256 @@ export function LingjiSettingsBlock() {
         <IconButton
           text="去充值"
           bordered
-          onClick={() => openExternal(LINGJI_CONFIG.links.recharge)}
-        />
-      </ListItem>
-      <ListItem
-        title={`关于 ${LINGJI_CONFIG.appName} v${LINGJI_CONFIG.appVersion}`}
-        subTitle="基于开源项目 NextChat 修改（MIT 许可，© 2023-2025 NextChat）"
-      >
-        <IconButton
-          text="开源地址"
-          bordered
-          onClick={() => openExternal(LINGJI_CONFIG.links.upstream)}
+          onClick={() => openExternal(LINGJI_CONFIG.links.settingsCoin)}
         />
       </ListItem>
     </List>
   );
 }
 
-export function LingjiSidebarPromo(props: { narrow?: boolean }) {
-  if (!LINGJI_CONFIG.lockProvider || props.narrow) return null;
-  const linkStyle: React.CSSProperties = {
-    cursor: "pointer",
-    color: "var(--primary)",
-    textDecoration: "none",
-  };
+const QR_ALT = "阿浩的企业微信二维码";
+
+function PromoButton(props: {
+  text: string;
+  url: string;
+  primary?: boolean;
+}) {
   return (
-    <div
+    <button
+      type="button"
+      className="clickable"
+      title={props.text}
+      onClick={() => openExternal(props.url)}
       style={{
+        width: "100%",
+        padding: "5px 4px",
         fontSize: 12,
-        opacity: 0.85,
-        padding: "8px 4px 0",
-        display: "flex",
-        gap: 12,
-        flexWrap: "wrap",
+        lineHeight: "16px",
+        borderRadius: 8,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        border: props.primary ? "none" : "var(--border-in-light)",
+        background: props.primary ? "var(--primary)" : "var(--white)",
+        color: props.primary ? "#fff" : "var(--black)",
       }}
     >
-      <a style={linkStyle} onClick={() => openExternal(LINGJI_CONFIG.links.recharge)}>
-        充值灵极币
-      </a>
-      <a style={linkStyle} onClick={() => openExternal(LINGJI_CONFIG.links.freeTools)}>
-        更多免费工具
-      </a>
+      {props.text}
+    </button>
+  );
+}
+
+/** 推广卡正文（侧栏卡片 / 窄屏弹出卡共用） */
+function PromoCardBody() {
+  const { links, promo } = LINGJI_CONFIG;
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+      <div style={{ flexShrink: 0, textAlign: "center" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={QrWork.src}
+          alt={QR_ALT}
+          width={80}
+          height={80}
+          style={{ display: "block", borderRadius: 6, background: "#fff" }}
+        />
+        <div style={{ fontSize: 10, opacity: 0.6, marginTop: 2 }}>
+          {promo.wechatHint}
+        </div>
+      </div>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+        }}
+      >
+        <PromoButton text={promo.siteLabel} url={links.sidebarSite} />
+        <PromoButton text={promo.shopLabel} url={links.sidebarShop} />
+        <PromoButton text={promo.coinLabel} url={links.sidebarCoin} primary />
+      </div>
     </div>
+  );
+}
+
+function readCollapsed(): boolean {
+  try {
+    return (
+      localStorage.getItem(LINGJI_CONFIG.promo.collapseStorageKey) === "1"
+    );
+  } catch {
+    return false;
+  }
+}
+
+function writeCollapsed(v: boolean) {
+  try {
+    localStorage.setItem(LINGJI_CONFIG.promo.collapseStorageKey, v ? "1" : "0");
+  } catch {}
+}
+
+export function LingjiSidebarPromo(props: { narrow?: boolean }) {
+  const [collapsed, setCollapsed] = useState(false); // 默认展开
+  const [showPopup, setShowPopup] = useState(false);
+  const { promo } = LINGJI_CONFIG;
+
+  // 本地存储读回折叠状态（放 effect 里，避免静态导出预渲染与客户端不一致）
+  useEffect(() => {
+    setCollapsed(readCollapsed());
+  }, []);
+
+  if (!LINGJI_CONFIG.lockProvider) return null;
+
+  const popup = showPopup ? (
+    <div className="modal-mask">
+      <Modal title={promo.wechatTitle} onClose={() => setShowPopup(false)}>
+        <PromoCardBody />
+      </Modal>
+    </div>
+  ) : null;
+
+  // 侧栏收起 / 窄屏：只留一个小图标入口，点了才弹卡片
+  if (props.narrow) {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", paddingTop: 8 }}>
+        <button
+          type="button"
+          className="clickable"
+          title={promo.wechatTitle}
+          aria-label={promo.wechatTitle}
+          data-lingji-promo="sidebar-narrow"
+          onClick={() => setShowPopup(true)}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            border: "var(--border-in-light)",
+            background: "var(--white)",
+            cursor: "pointer",
+            fontSize: 18,
+            lineHeight: "36px",
+            padding: 0,
+          }}
+        >
+          🎁
+        </button>
+        {popup}
+      </div>
+    );
+  }
+
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    writeCollapsed(next);
+  };
+
+  return (
+    <div
+      data-lingji-promo="sidebar-card"
+      style={{
+        marginTop: 8,
+        padding: collapsed ? "6px 10px" : "8px 10px 10px",
+        borderRadius: 12,
+        border: "var(--border-in-light)",
+        background: "var(--white)",
+        boxShadow: "var(--card-shadow)",
+        fontSize: 12,
+      }}
+    >
+      <div
+        className="clickable"
+        onClick={toggle}
+        title={collapsed ? "展开" : "收起"}
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          cursor: "pointer",
+          fontWeight: 600,
+          marginBottom: collapsed ? 0 : 8,
+          gap: 6,
+        }}
+      >
+        <span
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
+        >
+          🎁 {promo.wechatTitle}
+        </span>
+        <span style={{ opacity: 0.55, fontWeight: 400, flexShrink: 0 }}>
+          {collapsed ? "展开 ▸" : "收起 ▾"}
+        </span>
+      </div>
+      {!collapsed && <PromoCardBody />}
+    </div>
+  );
+}
+
+/** 设置页顶部：联系我们 + 关于（二维码 / 官网 / 充值 / 知识库 / 出品方） */
+export function LingjiSettingsPromo() {
+  if (!LINGJI_CONFIG.lockProvider) return null;
+  const { links, promo } = LINGJI_CONFIG;
+  return (
+    <List>
+      <ListItem
+        title={promo.wechatTitle}
+        subTitle={promo.wechatHint}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          data-lingji-promo="settings-qr"
+          src={QrWork.src}
+          alt={QR_ALT}
+          width={120}
+          height={120}
+          style={{ display: "block", borderRadius: 8, background: "#fff" }}
+        />
+      </ListItem>
+      <ListItem title={promo.siteLabel} subTitle="wutuobangai.top">
+        <IconButton
+          text="打开官网"
+          bordered
+          onClick={() => openExternal(links.settingsSite)}
+        />
+      </ListItem>
+      <ListItem title={promo.shopLabel} subTitle="在官网下单">
+        <IconButton
+          text="去充值会员"
+          bordered
+          onClick={() => openExternal(links.settingsShop)}
+        />
+      </ListItem>
+      <ListItem title={promo.coinLabel} subTitle="Key 按用量扣灵极币，和网站同价">
+        <IconButton
+          text="去充值"
+          type="primary"
+          onClick={() => openExternal(links.settingsCoin)}
+        />
+      </ListItem>
+      <ListItem title={promo.knowledgeLabel} subTitle="更多免费工具和教程">
+        <IconButton
+          text="去看看"
+          bordered
+          onClick={() => openExternal(links.settingsKnowledge)}
+        />
+      </ListItem>
+      <ListItem
+        title={`关于 ${LINGJI_CONFIG.appName} v${LINGJI_CONFIG.appVersion}`}
+        subTitle={`${promo.madeBy} · 基于开源项目 NextChat 修改（MIT 许可，© 2023-2025 NextChat）`}
+      >
+        <IconButton
+          text="开源地址"
+          bordered
+          onClick={() => openExternal(links.upstream)}
+        />
+      </ListItem>
+    </List>
   );
 }

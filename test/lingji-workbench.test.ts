@@ -1,5 +1,10 @@
 // LINGJI-WORKBENCH: 灵极定制逻辑的离线单测（不发任何真实网络请求）
-import { LINGJI_CONFIG } from "../app/lingji/config";
+import { readFileSync } from "fs";
+import { join } from "path";
+import {
+  LINGJI_CONFIG,
+  lingjiWelcomePromoMarkdown,
+} from "../app/lingji/config";
 import { lingjiErrorMessage } from "../app/lingji/errors";
 import {
   fetchLingjiModels,
@@ -41,6 +46,48 @@ describe("lingji config", () => {
     Object.values(rest).forEach((u) =>
       expect(u).toContain("utm_source=global-workbench"),
     );
+  });
+});
+
+describe("lingji promo links (0.1.1)", () => {
+  test("every promo link carries full utm (source/medium/campaign/content)", () => {
+    const { upstream, ...rest } = LINGJI_CONFIG.links;
+    const entries = Object.entries(rest);
+    expect(entries.length).toBeGreaterThanOrEqual(12);
+    const contents = new Set<string>();
+    entries.forEach(([key, u]) => {
+      const url = new URL(u);
+      expect(url.protocol).toBe("https:");
+      expect(url.searchParams.get("utm_source")).toBe("global-workbench");
+      expect(url.searchParams.get("utm_medium")).toBe("app");
+      expect(url.searchParams.get("utm_campaign")).toBe("global-workbench-v010");
+      const c = url.searchParams.get("utm_content") || "";
+      expect(c).not.toBe("");
+      expect(contents.has(c)).toBe(false); // 每个位置 utm_content 唯一，方便分渠道统计
+      contents.add(c);
+      if (key.startsWith("sidebar")) expect(c.startsWith("sidebar-")).toBe(true);
+      if (key.startsWith("welcome")) expect(c.startsWith("welcome-")).toBe(true);
+      if (key.startsWith("settings")) expect(c.startsWith("settings-")).toBe(true);
+    });
+    expect(LINGJI_CONFIG.links.sidebarSite).toContain("https://wutuobangai.top/?");
+    expect(LINGJI_CONFIG.links.sidebarShop).toContain("https://wutuobangai.top/?");
+    expect(LINGJI_CONFIG.links.sidebarCoin).toContain(
+      "https://wutuobangai.com/subscribe.html?",
+    );
+    expect(LINGJI_CONFIG.links.welcomeKnowledge).toContain(
+      "https://wutuobangai.top/knowledge.html?",
+    );
+    const md = lingjiWelcomePromoMarkdown();
+    expect(md).toContain(LINGJI_CONFIG.links.welcomeCoin);
+    expect(md).toContain(LINGJI_CONFIG.links.welcomeKnowledge);
+  });
+
+  test("promo components do not hardcode any http(s) url", () => {
+    const src = readFileSync(
+      join(process.cwd(), "app/lingji/components.tsx"),
+      "utf8",
+    );
+    expect(src).not.toMatch(/https?:\/\//);
   });
 });
 

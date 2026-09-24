@@ -21,7 +21,7 @@ import CloudSuccessIcon from "../icons/cloud-success.svg";
 import CloudFailIcon from "../icons/cloud-fail.svg";
 import { trackSettingsPageGuideToCPaymentClick } from "../utils/auth-settings-events";
 import { LINGJI_CONFIG } from "../lingji/config";
-import { LingjiSettingsBlock } from "../lingji/components";
+import { LingjiSettingsBlock, LingjiSettingsPromo } from "../lingji/components";
 import {
   Input,
   List,
@@ -1528,6 +1528,8 @@ export function Settings() {
         </div>
       </div>
       <div className={styles["settings"]}>
+        {/* LINGJI-WORKBENCH: 设置页顶部「联系我们 · 关于」推广位 */}
+        <LingjiSettingsPromo />
         <List>
           <ListItem title={Locale.Settings.Avatar}>
             <Popover
