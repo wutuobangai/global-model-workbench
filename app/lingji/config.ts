@@ -1,3 +1,4 @@
+// 2026-11-26 Codex: replace retired QR/diagnosis promotion with the website contact route.
 /**
  * 全球模型工作台 · 唯一配置入口（LINGJI-WORKBENCH）
  *
@@ -134,8 +135,8 @@ export const LINGJI_CONFIG = {
 
   /** 推广位文案（常驻位置；不做启动弹窗、不倒计时、不遮挡对话） */
   promo: {
-    wechatTitle: "加阿浩微信 · 送一次 AI 诊断",
-    wechatHint: "企业微信扫码添加",
+    wechatTitle: "联系服务台或阿浩",
+    wechatHint: "到会员站的微信入口联系",
     siteLabel: "官网",
     shopLabel: "Claude / GPT 会员充值",
     coinLabel: "充值灵极币",

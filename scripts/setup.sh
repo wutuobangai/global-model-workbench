@@ -1,4 +1,7 @@
 #!/bin/bash
+# Retired: the upstream developer installer is disabled in this repository.
+printf 'This legacy upstream setup script is disabled. Use this repository release packages; see README.md.\n' >&2
+exit 2
 
 # Check if running on a supported system
 case "$(uname -s)" in

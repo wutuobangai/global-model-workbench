@@ -1,10 +1,11 @@
+// 2026-11-26 Codex: remove legacy contact QR images; keep website contact links.
 /**
  * 全球模型工作台 · 界面组件（LINGJI-WORKBENCH）
  *  - LingjiBoot：启动后按已填 Key 刷新模型列表；没填 Key 弹「一键填 Key」引导
  *  - LingjiSettingsBlock：设置页只留「API Key」一格 + 拿 Key / 充值 / 关于
- *  - LingjiSidebarPromo：侧栏底部常驻推广卡（企微二维码 + 官网 / 会员充值 / 充值灵极币），
+ *  - LingjiSidebarPromo：侧栏底部常驻推广卡（联系入口 + 官网 / 会员充值 / 充值灵极币），
  *    可折叠（默认展开、本地记住）；侧栏收起/窄屏时只留一个小图标，点了才弹卡片
- *  - LingjiSettingsPromo：设置页顶部「联系我们 · 关于」（二维码 + 官网/充值/知识库 + 出品方）
+ *  - LingjiSettingsPromo：设置页顶部「联系我们 · 关于」（联系入口 + 官网/充值/知识库 + 出品方）
  *  推广位全部常驻：不做启动弹窗广告、不倒计时、不遮挡对话；外链全走 openExternal（系统浏览器）
  */
 
@@ -21,7 +22,6 @@ import {
   showToast,
 } from "../components/ui-lib";
 import { LINGJI_CONFIG, openExternal } from "./config";
-import QrWork from "../icons/lingji-qr-work.png";
 
 const GUIDE_TEXT = "去灵极国内站 → 工作台 → API → 新建 Key，复制粘贴到这里";
 
@@ -102,7 +102,7 @@ export function LingjiBoot() {
           </div>
           <div style={{ opacity: 0.75, fontSize: 12, marginTop: 4 }}>
             填一次就行。输入框上方点模型名，Claude / GPT / Grok / DeepSeek /
-            通义 / 豆包等一键切换。按用量扣灵极币，和网站同价。
+            通义 / 豆包等一键切换。按用量扣灵极币，实际计费以国内站当前说明为准。
           </div>
           <div style={{ marginTop: 12 }}>
             <PasswordInput
@@ -174,7 +174,7 @@ export function LingjiSettingsBlock() {
           }}
         />
       </ListItem>
-      <ListItem title="灵极币" subTitle="按用量扣灵极币，和网站同价">
+      <ListItem title="灵极币" subTitle="按用量扣灵极币，实际计费以国内站当前说明为准">
         <IconButton
           text="去充值"
           bordered
@@ -185,7 +185,6 @@ export function LingjiSettingsBlock() {
   );
 }
 
-const QR_ALT = "阿浩的企业微信二维码";
 
 function PromoButton(props: {
   text: string;
@@ -224,14 +223,7 @@ function PromoCardBody() {
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
       <div style={{ flexShrink: 0, textAlign: "center" }}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={QrWork.src}
-          alt={QR_ALT}
-          width={80}
-          height={80}
-          style={{ display: "block", borderRadius: 6, background: "#fff" }}
-        />
+        <PromoButton text="联系服务台或阿浩" url={links.settingsSite} />
         <div style={{ fontSize: 10, opacity: 0.6, marginTop: 2 }}>
           {promo.wechatHint}
         </div>
@@ -370,7 +362,7 @@ export function LingjiSidebarPromo(props: { narrow?: boolean }) {
   );
 }
 
-/** 设置页顶部：联系我们 + 关于（二维码 / 官网 / 充值 / 知识库 / 出品方） */
+/** 设置页顶部：联系我们 + 关于（联系入口 / 官网 / 充值 / 知识库 / 出品方） */
 export function LingjiSettingsPromo() {
   if (!LINGJI_CONFIG.lockProvider) return null;
   const { links, promo } = LINGJI_CONFIG;
@@ -380,15 +372,7 @@ export function LingjiSettingsPromo() {
         title={promo.wechatTitle}
         subTitle={promo.wechatHint}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          data-lingji-promo="settings-qr"
-          src={QrWork.src}
-          alt={QR_ALT}
-          width={120}
-          height={120}
-          style={{ display: "block", borderRadius: 8, background: "#fff" }}
-        />
+        <PromoButton text="联系服务台或阿浩" url={links.settingsSite} />
       </ListItem>
       <ListItem title={promo.siteLabel} subTitle="wutuobangai.top">
         <IconButton
@@ -404,7 +388,7 @@ export function LingjiSettingsPromo() {
           onClick={() => openExternal(links.settingsShop)}
         />
       </ListItem>
-      <ListItem title={promo.coinLabel} subTitle="Key 按用量扣灵极币，和网站同价">
+      <ListItem title={promo.coinLabel} subTitle="Key 按用量扣灵极币，实际计费以国内站当前说明为准">
         <IconButton
           text="去充值"
           type="primary"

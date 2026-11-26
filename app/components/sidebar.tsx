@@ -323,7 +323,7 @@ export function SideBar(props: { className?: string }) {
       >
         <ChatList narrow={shouldNarrow} />
       </SideBarBody>
-      {/* LINGJI-WORKBENCH: 侧栏底部常驻推广卡（企微二维码 + 官网/会员充值/灵极币；可折叠；窄屏只留小图标） */}
+      {/* LINGJI-WORKBENCH: 侧栏底部常驻推广卡（联系入口 + 官网/会员充值/灵极币；可折叠；窄屏只留小图标） */}
       <LingjiSidebarPromo narrow={shouldNarrow} />
       <SideBarTail
         primaryAction={
